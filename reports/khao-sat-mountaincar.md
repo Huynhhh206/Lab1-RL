@@ -13,11 +13,10 @@ Là rời rạc (Discrete), gồm 3 hành động:
 Mỗi bước đi, môi trường trả về -1 điểm, bất kể hành động nào.
 
 Tổng reward của episode:
-\[
-R = -1 \times \text{số bước thực hiện}
-\]
+R = -số bước thực hiện
 
 Vì vậy, episode càng kết thúc sớm thì tổng reward càng cao (ít âm hơn).
+
 5. Khi nào episode kết thúc?
 Episode kết thúc khi xảy ra một trong hai điều kiện:
 - Terminated: Xe đạt vị trí mục tiêu (position ≥ 0.5) và vận tốc đạt yêu cầu (velocity ≥ 0.0).
