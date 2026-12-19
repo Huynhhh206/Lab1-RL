@@ -27,6 +27,8 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
 
     returns = []
     lengths = []
+    terminated_episodes = 0
+    truncated_episodes = 0
     mode = "w" if save_transitions else None
     output_file = transition_path.open(mode, encoding="utf-8") if save_transitions else None
 
@@ -34,6 +36,8 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
         for episode in range(episodes):
             env = gym.make(env_id)
             observation, info = env.reset(seed=seed + episode)
+            if env_key == "cartpole":
+                env.action_space.seed(seed + episode)
             total_reward = 0.0
             steps = 0
 
@@ -52,7 +56,7 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
                         "terminated": bool(terminated),
                         "truncated": bool(truncated),
                     }
-                    output_file.write(json.dumps(record) + "\n")
+                    output_file.write(json.dumps(record, allow_nan=False) + "\n")
 
                 observation = next_observation
                 if terminated or truncated:
@@ -61,6 +65,8 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
             env.close()
             returns.append(total_reward)
             lengths.append(steps)
+            terminated_episodes += int(terminated)
+            truncated_episodes += int(truncated)
             print(
                 f"{env_key} | Episode {episode + 1:03d}/{episodes} "
                 f"| return={total_reward:.1f} | steps={steps}"
@@ -73,15 +79,26 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
         returns,
         env_id,
         Path("results/plots") / f"{env_key}_random_learning_curve.png",
+        episode_count=episodes,
+        seed=seed,
     )
 
     summary = {
         "environment": env_id,
         "episodes": episodes,
+        "num_episodes": len(returns),
         "seed": seed,
         "mean_return": float(np.mean(returns)),
         "std_return": float(np.std(returns)),
+        "median_return": float(np.median(returns)),
+        "min_return": float(np.min(returns)),
+        "max_return": float(np.max(returns)),
         "mean_episode_length": float(np.mean(lengths)),
+        "num_transitions": int(sum(lengths)) if save_transitions else 0,
+        "terminated_episodes": terminated_episodes,
+        "truncated_episodes": truncated_episodes,
+        "episode_returns": returns,
+        "episode_lengths": lengths,
         "transitions_file": str(transition_path) if save_transitions else None,
     }
     summary_path = data_dir / f"{env_key}_random_summary.json"
