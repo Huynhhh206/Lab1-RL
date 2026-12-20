@@ -69,7 +69,7 @@ Mở PowerShell (Windows) hoặc Terminal (macOS), sau đó di chuyển đến t
 cd đường_dẫn_đến/Lab1
 ```
 
-Thay `đường_dẫn_đến/Lab1` bằng đường dẫn thực tế trên máy của bạn.
+Thay `đường_dẫn_đến/Lab1-RL` bằng đường dẫn thực tế trên máy của bạn.
 
 ### Bước 2. Tạo môi trường ảo
 
