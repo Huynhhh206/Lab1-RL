@@ -1,60 +1,87 @@
-"""Rời rạc hóa observation liên tục thành state index."""
-from dataclasses import dataclass
+
 import numpy as np
 
 
-@dataclass
 class StateDiscretizer:
-    low: list
-    high: list
-    bins: list
+    """
+    Chuyen trang thai lien tuc thanh trang thai roi rac.
+    """
 
-    def __post_init__(self):
-        self.low = np.asarray(self.low, dtype=float)
-        self.high = np.asarray(self.high, dtype=float)
-        self.bins = np.asarray(self.bins, dtype=int)
-        if not (len(self.low) == len(self.high) == len(self.bins)):
-            raise ValueError("low, high và bins phải có cùng số chiều.")
-        if np.any(self.bins < 1) or np.any(self.high <= self.low):
-            raise ValueError("bins phải dương và high phải lớn hơn low.")
-        self.n_states = int(np.prod(self.bins))
+    def __init__(self, low, high, bins):
 
-    def encode(self, observation):
-        values = np.asarray(observation, dtype=float)
-        if values.shape != self.low.shape:
-            raise ValueError(f"Observation cần shape {self.low.shape}, nhận {values.shape}.")
-        clipped = np.clip(values, self.low, self.high)
-        ratios = (clipped - self.low) / (self.high - self.low)
-        indices = np.floor(ratios * self.bins).astype(int)
-        indices = np.minimum(indices, self.bins - 1)
-        return int(np.ravel_multi_index(tuple(indices), tuple(self.bins)))
+        self.low = np.asarray(low, dtype=float)
+        self.high = np.asarray(high, dtype=float)
 
-    def decode(self, state_index):
-        indices = np.unravel_index(int(state_index), tuple(self.bins))
-        centers = self.low + (np.asarray(indices) + 0.5) * (
-            (self.high - self.low) / self.bins
+        raw_bins = np.asarray(bins)
+
+        if self.low.ndim != 1 or self.high.ndim != 1:
+            raise ValueError("low va high phai la mang 1 chieu")
+
+        if raw_bins.ndim != 1:
+            raise ValueError("bins phai la mang 1 chieu")
+
+        if not (
+            len(self.low) == len(self.high) == len(raw_bins)
+        ):
+            raise ValueError("Kich thuoc low, high, bins khong khop")
+
+        if not np.all(np.isfinite(self.low)) or not np.all(
+            np.isfinite(self.high)
+        ):
+            raise ValueError("low va high phai la so huu han")
+
+        if not np.issubdtype(raw_bins.dtype, np.integer):
+            raise ValueError("bins phai la so nguyen")
+
+        self.bins = raw_bins.astype(int)
+
+        if np.any(self.high <= self.low):
+            raise ValueError("high phai lon hon low")
+
+        if np.any(self.bins <= 0):
+            raise ValueError("So bins phai lon hon 0")
+
+        self.edges = [
+            np.linspace(
+                self.low[i],
+                self.high[i],
+                self.bins[i] + 1
+            )[1:-1]
+            for i in range(len(self.bins))
+        ]
+
+    def discretize(self, state):
+        """
+        Chuyen observation thanh tuple cac bin.
+        """
+
+        state = np.asarray(state, dtype=float)
+
+        if state.shape != self.low.shape:
+            raise ValueError("State khong dung so chieu")
+
+        if not np.all(np.isfinite(state)):
+            raise ValueError("State chua NaN hoac Infinity")
+
+        state = np.clip(state, self.low, self.high)
+
+        discrete_state = tuple(
+            int(np.digitize(state[i], self.edges[i]))
+            for i in range(len(state))
         )
-        return centers.tolist()
 
-    def to_dict(self):
-        return {
-            "low": self.low.tolist(),
-            "high": self.high.tolist(),
-            "bins": self.bins.tolist(),
-            "n_states": self.n_states,
-        }
+        return discrete_state
 
+    def state_to_id(self, state):
+        """
+        Chuyen tuple trang thai thanh mot ID duy nhat.
+        """
 
-def make_discretizer(env_key, bins=None):
-    if env_key == "cartpole":
-        # Các khoảng được giới hạn thực nghiệm; observation ngoài khoảng sẽ bị clip.
-        default_bins = [6, 6, 6, 6]
-        low = [-2.4, -3.0, -0.2095, -3.0]
-        high = [2.4, 3.0, 0.2095, 3.0]
-    elif env_key == "mountaincar":
-        default_bins = [20, 20]
-        low = [-1.2, -0.07]
-        high = [0.6, 0.07]
-    else:
-        raise ValueError("env_key phải là 'cartpole' hoặc 'mountaincar'.")
-    return StateDiscretizer(low, high, bins or default_bins)
+        discrete_state = self.discretize(state)
+
+        return int(
+            np.ravel_multi_index(
+                discrete_state,
+                tuple(self.bins)
+            )
+        )
