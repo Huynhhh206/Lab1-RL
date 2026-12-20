@@ -52,27 +52,100 @@ Lab1/
 │   ├── models/
 │   └── plots/
 └── reports/
+    ├── khao-sat-cartpole.md
+    ├── khao-sat-mountaincar.md
+    └── bao-cao-dp-cartpole.md
 ```
 
 ## 3. Cài đặt
 
-Khuyến nghị Python 3.10–3.12.
+**Yêu cầu:** Khuyến nghị sử dụng Python 3.10–3.12. Thực hiện các bước dưới đây theo đúng thứ tự.
 
-### Windows PowerShell
+### Bước 1. Mở thư mục dự án
+
+Mở PowerShell (Windows) hoặc Terminal (macOS), sau đó di chuyển đến thư mục dự án:
+
+```bash
+cd đường_dẫn_đến/Lab1
+```
+
+Thay `đường_dẫn_đến/Lab1` bằng đường dẫn thực tế trên máy của bạn.
+
+### Bước 2. Tạo môi trường ảo
+
+Tạo môi trường ảo có tên `.venv` để cài đặt thư viện riêng cho dự án.
+
+**Windows (PowerShell):**
 
 ```powershell
-cd đường_dẫn_đến\Lab1
 py -3.12 -m venv .venv
+```
+
+**macOS (Terminal):**
+
+```bash
+python3.12 -m venv .venv
+```
+
+### Bước 3. Kích hoạt môi trường ảo
+
+Chọn lệnh tương ứng với hệ điều hành đang sử dụng.
+
+**Windows (PowerShell):**
+
+```powershell
 .\.venv\Scripts\Activate.ps1
+```
+
+**macOS (Terminal):**
+
+```bash
+source .venv/bin/activate
+```
+
+Sau khi kích hoạt thành công, tên môi trường `(.venv)` sẽ xuất hiện ở đầu dòng lệnh.
+
+### Bước 4. Cài đặt thư viện
+
+Sau khi đã kích hoạt môi trường ảo, thực hiện các lệnh sau. Các lệnh này dùng chung cho cả Windows và macOS:
+
+```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Nếu PowerShell chặn kích hoạt môi trường, có thể gọi Python trực tiếp:
+### Bước 5. Kiểm tra cài đặt
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Kiểm tra phiên bản Python:
+
+```bash
+python --version
 ```
+
+Có thể kiểm tra các thư viện đã cài bằng lệnh:
+
+```bash
+pip list
+```
+
+### Lưu ý
+
+- Nếu máy chưa cài Python 3.12, hãy cài đặt Python trước khi thực hiện các bước trên. Trên macOS, có thể cài Python 3.12 bằng Homebrew với lệnh `brew install python@3.12` nếu đã cài Homebrew.
+- Nếu PowerShell chặn việc kích hoạt môi trường ảo, có thể kích hoạt tạm thời trong cửa sổ hiện tại bằng lệnh:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+  .\.venv\Scripts\Activate.ps1
+  ```
+
+- Mỗi thành viên cần tạo môi trường ảo `.venv` riêng trên máy của mình.
+- Không đưa thư mục `.venv` lên GitHub.
+- Khi mở cửa sổ PowerShell hoặc Terminal mới, cần kích hoạt lại môi trường ảo trước khi chạy chương trình.
+- Để thoát khỏi môi trường ảo, sử dụng lệnh chung:
+
+  ```bash
+  deactivate
+  ```
 
 ## 4. Hướng dẫn chạy
 
@@ -111,40 +184,33 @@ python -m src.mdp.model_estimation --env cartpole
 python -m src.mdp.model_estimation --env mountaincar
 ```
 
-Bins mặc định:
-- CartPole: `[6, 6, 6, 6]`.
+Bins mặc định (cấu hình trong `ENV_CONFIGS` ở `src/mdp/model_estimation.py`):
+- CartPole: `[6, 6, 12, 12]`.
 - MountainCar: `[20, 20]`.
 
-Có thể thay đổi số bins, ví dụ:
-
-```powershell
-python -m src.mdp.model_estimation --env mountaincar --bins 15 15
-```
+Số bins hiện cố định trong code, không có tham số dòng lệnh để đổi — muốn thử bins khác
+thì sửa trực tiếp `ENV_CONFIGS`.
 
 Kết quả được lưu trong `results/models/`.
 
-### Bước 4 — Chạy Dynamic Programming
+### Bước 4 — Chạy Dynamic Programming (chỉ áp dụng cho CartPole theo yêu cầu đề bài)
 
 ```powershell
 python -m src.mdp.value_iteration --model results/models/cartpole_mdp.json
 python -m src.mdp.policy_iteration --model results/models/cartpole_mdp.json
-
-python -m src.mdp.value_iteration --model results/models/mountaincar_mdp.json
-python -m src.mdp.policy_iteration --model results/models/mountaincar_mdp.json
 ```
 
 Kết quả policy/value được lưu dạng `.npz`; convergence curve được lưu trong `results/plots/`.
 
 ### Bước 5 — Đánh giá policy trên môi trường gốc
 
-Ví dụ với policy từ Value Iteration:
-
 ```powershell
-python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpole_value_iteration_policy.npz --episodes 30
-python -m src.mdp.evaluate_policy --env mountaincar --policy results/models/mountaincar_value_iteration_policy.npz --episodes 30
+python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpole_value_iteration_policy.npz --episodes 100 --seed 123
+python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpole_policy_iteration_policy.npz --episodes 100 --seed 123
 ```
 
-Đổi tên file policy sang `policy_iteration_policy.npz` nếu muốn đánh giá Policy Iteration.
+Dùng cùng `--episodes` và `--seed` cho cả hai policy (và cho Random Agent) khi so sánh,
+để kết quả công bằng. Chi tiết số liệu và phân tích: `reports/bao-cao-dp-cartpole.md`.
 
 ## 5. Kết quả cần nộp
 
