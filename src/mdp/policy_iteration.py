@@ -1,3 +1,8 @@
+"""Policy Iteration tren MDP JSON duoc tao boi model_estimation.py.
+
+Vi du:
+    python -m src.mdp.policy_iteration --model results/models/cartpole_mdp.json
+"""
 import argparse
 from pathlib import Path
 

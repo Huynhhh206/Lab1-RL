@@ -1,12 +1,14 @@
-"""Đánh giá policy đã học trên Gymnasium environment gốc.
+"""Danh gia policy da hoc tren Gymnasium environment goc.
 
-Ví dụ:
-    python -m src.mdp.evaluate_policy --env mountaincar --policy results/models/mountaincar_value_iteration_policy.npz
+Vi du:
+    python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpole_value_iteration_policy.npz
 """
 import argparse
 import numpy as np
 import gymnasium as gym
 
+from src.mdp.discretization import StateDiscretizer
+from src.mdp.model_estimation import ENV_CONFIGS
 
 ENVIRONMENTS = {
     "cartpole": "CartPole-v1",
@@ -14,27 +16,15 @@ ENVIRONMENTS = {
 }
 
 
-def encode(observation, config):
-    low = np.asarray(config["low"], dtype=float)
-    high = np.asarray(config["high"], dtype=float)
-    bins = np.asarray(config["bins"], dtype=int)
-    values = np.clip(np.asarray(observation, dtype=float), low, high)
-    indices = np.floor((values - low) / (high - low) * bins).astype(int)
-    indices = np.minimum(indices, bins - 1)
-    return int(np.ravel_multi_index(tuple(indices), tuple(bins)))
-
-
 def evaluate(env_key, policy_path, episodes=30, seed=123):
     env_id = ENVIRONMENTS[env_key]
     policy_data = np.load(policy_path)
     policy = policy_data["policy"]
 
-    # Cấu hình discretizer được lưu trong file MDP cùng thư mục models.
-    model_path = f"results/models/{env_key}_mdp.json"
-    import json
-    with open(model_path, "r", encoding="utf-8") as file:
-        model = json.load(file)
-    config = model["discretizer"]
+    # Dung dung bo gioi han (low/high/bins) ma model_estimation.py da dung de
+    # uoc luong model - neu lech nhau, state_to_id se anh xa sai, policy vo nghia.
+    config = ENV_CONFIGS[env_key]
+    discretizer = StateDiscretizer(config["low"], config["high"], config["bins"])
 
     env = gym.make(env_id)
     returns = []
@@ -44,7 +34,7 @@ def evaluate(env_key, policy_path, episodes=30, seed=123):
         total_reward = 0.0
         steps = 0
         while True:
-            state = encode(observation, config)
+            state = discretizer.state_to_id(observation)
             action = int(policy[state])
             observation, reward, terminated, truncated, info = env.step(action)
             total_reward += float(reward)
