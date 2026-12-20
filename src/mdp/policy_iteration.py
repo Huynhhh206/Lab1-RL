@@ -1,16 +1,40 @@
-"""Policy Iteration trên MDP JSON được tạo bởi model_estimation.py."""
 import argparse
 from pathlib import Path
+
 import numpy as np
 
-from src.mdp.value_iteration import load_model, build_lookup
+from src.mdp.value_iteration import load_model, build_lookup, _expected_next_value
 from src.utils.plotting import plot_convergence
+
+
+def policy_evaluation(policy, transitions, rewards, n_states, values, gamma=0.99, theta=1e-6, max_iterations=1000):
+    for _ in range(max_iterations):
+        delta = 0.0
+        for state in range(n_states):
+            action = int(policy[state])
+            key = (state, action)
+            new_value = rewards[key] + _expected_next_value(key, transitions, values, gamma)
+            delta = max(delta, abs(new_value - values[state]))
+            values[state] = new_value
+        if delta < theta:
+            break
+    return values, delta
+
+
+def policy_improvement(values, transitions, rewards, n_states, n_actions, gamma=0.99):
+    policy = np.zeros(n_states, dtype=int)
+    for state in range(n_states):
+        action_values = [
+            rewards[(state, action)] + _expected_next_value((state, action), transitions, values, gamma)
+            for action in range(n_actions)
+        ]
+        policy[state] = int(np.argmax(action_values))
+    return policy
 
 
 def policy_iteration(model, gamma=0.99, theta=1e-6, max_iterations=1000):
     n_states = model["n_states"]
     n_actions = model["n_actions"]
-    terminal = model["terminal_state"]
     transitions, rewards = build_lookup(model)
 
     policy = np.zeros(n_states, dtype=int)
@@ -18,40 +42,12 @@ def policy_iteration(model, gamma=0.99, theta=1e-6, max_iterations=1000):
     history = []
 
     for iteration in range(max_iterations):
-        # Policy evaluation: lặp đến khi value gần hội tụ.
-        evaluation_delta = 0.0
-        while True:
-            delta = 0.0
-            for state in range(n_states):
-                if state == terminal:
-                    continue
-                action = int(policy[state])
-                new_value = rewards[(state, action)] + gamma * sum(
-                    probability * values[next_state]
-                    for next_state, probability in transitions[(state, action)]
-                )
-                delta = max(delta, abs(new_value - values[state]))
-                values[state] = new_value
-            evaluation_delta = delta
-            if delta < theta:
-                break
-
-        # Policy improvement.
-        stable = True
-        for state in range(n_states):
-            if state == terminal:
-                continue
-            old_action = int(policy[state])
-            action_values = []
-            for action in range(n_actions):
-                expected = sum(
-                    probability * values[next_state]
-                    for next_state, probability in transitions[(state, action)]
-                )
-                action_values.append(rewards[(state, action)] + gamma * expected)
-            policy[state] = int(np.argmax(action_values))
-            if old_action != policy[state]:
-                stable = False
+        values, evaluation_delta = policy_evaluation(
+            policy, transitions, rewards, n_states, values, gamma, theta
+        )
+        new_policy = policy_improvement(values, transitions, rewards, n_states, n_actions, gamma)
+        stable = np.array_equal(new_policy, policy)
+        policy = new_policy
 
         history.append(float(evaluation_delta))
         if stable:
@@ -80,8 +76,8 @@ def main():
         history, f"Policy Iteration - {env}",
         f"results/plots/{env}_policy_iteration_convergence.png"
     )
-    print(f"Policy Iteration dừng sau {iterations} vòng cải thiện.")
-    print(f"Policy và value đã lưu: {output}")
+    print(f"Policy Iteration dung sau {iterations} vong cai thien.")
+    print(f"Policy va value da luu: {output}")
 
 
 if __name__ == "__main__":
