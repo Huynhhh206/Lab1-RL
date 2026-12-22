@@ -1,8 +1,3 @@
-"""Random Agent cho CartPole-v1 và MountainCar-v0.
-
-Ví dụ:
-    python -m src.agents.random_agent --env all --episodes 100 --seed 42
-"""
 import argparse
 import json
 from pathlib import Path
@@ -13,42 +8,49 @@ import numpy as np
 from src.utils.plotting import plot_learning_curve
 
 
-ENVIRONMENTS = {
-    "cartpole": "CartPole-v1",
-    "mountaincar": "MountainCar-v0",
-}
+ENVIRONMENTS = {"cartpole": "CartPole-v1", "mountaincar": "MountainCar-v0"}
 
 
 def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
+    if env_key not in ENVIRONMENTS:
+        raise ValueError(f"Environment không hợp lệ: {env_key}")
+    if episodes <= 0:
+        raise ValueError("episodes phải lớn hơn 0")
+
     env_id = ENVIRONMENTS[env_key]
     data_dir = Path("results/data")
+    plot_dir = Path("results/plots")
     data_dir.mkdir(parents=True, exist_ok=True)
+    plot_dir.mkdir(parents=True, exist_ok=True)
+
     transition_path = data_dir / f"{env_key}_transitions.jsonl"
+    summary_path = data_dir / f"{env_key}_random_summary.json"
+    plot_path = plot_dir / f"{env_key}_random_learning_curve.png"
 
-    returns = []
-    lengths = []
-    terminated_episodes = 0
-    truncated_episodes = 0
-    mode = "w" if save_transitions else None
-    output_file = transition_path.open(mode, encoding="utf-8") if save_transitions else None
+    returns, lengths = [], []
+    terminated_episodes = truncated_episodes = 0
+    output_file = transition_path.open("w", encoding="utf-8") if save_transitions else None
 
+    # Tao env 1 lan duy nhat, khong tao lai moi episode -> nhanh hon dang ke
+    env = gym.make(env_id)
     try:
         for episode in range(episodes):
-            env = gym.make(env_id)
-            observation, info = env.reset(seed=seed + episode)
-            if env_key == "cartpole":
-                env.action_space.seed(seed + episode)
-            total_reward = 0.0
-            steps = 0
+            observation, _ = env.reset(seed=seed + episode)
+            # Seed action space moi episode, cho CA CartPole lan MountainCar,
+            # de ket qua tai lap duoc (action_space.sample() dung RNG rieng,
+            # khong tu dong duoc seed boi env.reset()).
+            env.action_space.seed(seed + episode)
+            total_reward, steps = 0.0, 0
 
             while True:
                 action = int(env.action_space.sample())
-                next_observation, reward, terminated, truncated, info = env.step(action)
+                next_observation, reward, terminated, truncated, _ = env.step(action)
                 total_reward += float(reward)
                 steps += 1
 
-                if output_file:
+                if output_file is not None:
                     record = {
+                        "episode": episode + 1,
                         "state": np.asarray(observation, dtype=float).tolist(),
                         "action": action,
                         "reward": float(reward),
@@ -60,31 +62,27 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
 
                 observation = next_observation
                 if terminated or truncated:
+                    terminated_episodes += int(terminated)
+                    truncated_episodes += int(truncated)
                     break
 
-            env.close()
             returns.append(total_reward)
             lengths.append(steps)
-            terminated_episodes += int(terminated)
-            truncated_episodes += int(truncated)
             print(
                 f"{env_key} | Episode {episode + 1:03d}/{episodes} "
                 f"| return={total_reward:.1f} | steps={steps}"
             )
     finally:
-        if output_file:
+        env.close()
+        if output_file is not None:
             output_file.close()
 
-    plot_learning_curve(
-        returns,
-        env_id,
-        Path("results/plots") / f"{env_key}_random_learning_curve.png",
-        episode_count=episodes,
-        seed=seed,
-    )
+    # Goi dung chu ky that: plot_learning_curve(returns, env_name, output_path, ...)
+    plot_learning_curve(returns, env_id, plot_path, episode_count=episodes, seed=seed)
 
     summary = {
         "environment": env_id,
+        "agent": "Random Agent",
         "episodes": episodes,
         "num_episodes": len(returns),
         "seed": seed,
@@ -100,23 +98,31 @@ def run_random_agent(env_key, episodes=100, seed=42, save_transitions=True):
         "episode_returns": returns,
         "episode_lengths": lengths,
         "transitions_file": str(transition_path) if save_transitions else None,
+        "learning_curve_file": str(plot_path),
     }
-    summary_path = data_dir / f"{env_key}_random_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print("\nTóm tắt:", json.dumps(summary, indent=2))
+    summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\nĐã lưu summary: {summary_path}")
+    print(f"Đã lưu biểu đồ: {plot_path}")
+    if save_transitions:
+        print(f"Đã lưu transitions: {transition_path}")
     return returns, lengths
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Random Agent cho CartPole-v1 va MountainCar-v0")
     parser.add_argument("--env", choices=["cartpole", "mountaincar", "all"], default="all")
     parser.add_argument("--episodes", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--no-transitions", action="store_true")
     args = parser.parse_args()
-
     selected = ENVIRONMENTS.keys() if args.env == "all" else [args.env]
     for env_key in selected:
-        run_random_agent(env_key, episodes=args.episodes, seed=args.seed)
+        run_random_agent(
+            env_key=env_key,
+            episodes=args.episodes,
+            seed=args.seed,
+            save_transitions=not args.no_transitions,
+        )
 
 
 if __name__ == "__main__":
