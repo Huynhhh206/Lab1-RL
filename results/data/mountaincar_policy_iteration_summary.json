@@ -1,0 +1,35 @@
+{
+  "algorithm": "Policy Iteration",
+  "environment": "mountaincar",
+  "model_file": "results/models/mountaincar_mdp.json",
+  "policy_file": "results/models/mountaincar_policy_iteration_policy.npz",
+  "n_states": 400,
+  "n_actions": 3,
+  "bins": [
+    20,
+    20
+  ],
+  "gamma": 0.99,
+  "theta": 1e-06,
+  "max_iterations": 1000,
+  "tie_tolerance": 1e-09,
+  "iterations": 4,
+  "final_delta": 9.68458572003783e-07,
+  "converged": true,
+  "evaluation_sweeps_total": 3813,
+  "policy_changes_per_iteration": [
+    30,
+    14,
+    1,
+    0
+  ],
+  "runtime_seconds": 1.427,
+  "policy_action_counts": {
+    "0": 373,
+    "1": 13,
+    "2": 14
+  },
+  "value_min": -40.18657651314633,
+  "value_max": 0.0,
+  "value_mean": -2.7329638409784223
+}

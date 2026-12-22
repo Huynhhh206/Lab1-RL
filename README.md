@@ -33,6 +33,7 @@ Lab1/
 │   ├── phan-cong-task.md
 │   └── lab1-overview.md
 ├── src/
+│   ├── run_experiments.py        # chạy toàn bộ pipeline bằng một lệnh
 │   ├── envs/
 │   │   ├── explore_cartpole.py
 │   │   └── explore_mountaincar.py
@@ -43,10 +44,17 @@ Lab1/
 │   │   ├── model_estimation.py
 │   │   ├── value_iteration.py
 │   │   ├── policy_iteration.py
-│   │   └── evaluate_policy.py
+│   │   ├── evaluate_policy.py
+│   │   └── compare_results.py
 │   └── utils/
-│       └── plotting.py
+│       ├── plotting.py
+│       └── generate_report.py
+├── tests/                        # unittest: discretization, MDP, DP, đánh giá, báo cáo
 ├── notebooks/
+│   ├── 01_env_exploration.ipynb
+│   ├── 02_random_agent.ipynb
+│   ├── 03_mdp_dp.ipynb
+│   └── 04_phan_tich_ket_qua.ipynb
 ├── results/
 │   ├── data/
 │   ├── models/
@@ -54,7 +62,8 @@ Lab1/
 └── reports/
     ├── khao-sat-cartpole.md
     ├── khao-sat-mountaincar.md
-    └── bao-cao-dp-cartpole.md
+    ├── bao-cao-dp-cartpole.md    # số liệu lịch sử (lần chạy 500 episodes)
+    └── bao-cao-tong-hop.md       # báo cáo chính, sinh tự động từ results/
 ```
 
 ## 3. Cài đặt
@@ -188,19 +197,31 @@ Bins mặc định (cấu hình trong `ENV_CONFIGS` ở `src/mdp/model_estimatio
 - CartPole: `[6, 6, 12, 12]`.
 - MountainCar: `[20, 20]`.
 
-Số bins hiện cố định trong code, không có tham số dòng lệnh để đổi — muốn thử bins khác
-thì sửa trực tiếp `ENV_CONFIGS`.
+Có thể thử số bins khác bằng tham số `--bins`, ví dụ
+`python -m src.mdp.model_estimation --env cartpole --bins 6 6 12 12` (tùy chọn `--gamma`, mặc định 0.99).
 
-Kết quả được lưu trong `results/models/`.
+Kết quả:
+- `results/models/<env>_mdp.json`: MDP (`P_hat`, `R_hat`).
+- `results/data/<env>_mdp_stats.json`: thống kê độ bao phủ (% coverage state-action, số cặp/state được quan sát và
+  không được quan sát, danh sách state id), bins, khoảng low/high, gamma, seed dữ liệu.
+- `results/data/<env>_state_action_counts.csv`: số mẫu của **mọi** cặp (state, action), gồm cả cặp chưa quan sát.
 
-### Bước 4 — Chạy Dynamic Programming (chỉ áp dụng cho CartPole theo yêu cầu đề bài)
+### Bước 4 — Chạy Dynamic Programming
 
 ```powershell
 python -m src.mdp.value_iteration --model results/models/cartpole_mdp.json
 python -m src.mdp.policy_iteration --model results/models/cartpole_mdp.json
+python -m src.mdp.value_iteration --model results/models/mountaincar_mdp.json
+python -m src.mdp.policy_iteration --model results/models/mountaincar_mdp.json
 ```
 
-Kết quả policy/value được lưu dạng `.npz`; convergence curve được lưu trong `results/plots/`.
+Tham số `--gamma` (mặc định 0.99) và `--theta` (mặc định 1e-6). Kết quả:
+- policy/value dạng `.npz` trong `results/models/`;
+- convergence curve trong `results/plots/`;
+- `results/data/<env>_value_iteration_summary.json` và `<env>_policy_iteration_summary.json`
+  (gamma, theta, số vòng lặp, delta cuối, thời gian chạy, số lượt quét đánh giá policy...).
+
+Với MountainCar, Random Agent không đưa xe tới đích nên DP không có ý nghĩa thực tế (xem mục 6).
 
 ### Bước 5 — Đánh giá policy trên môi trường gốc
 
@@ -209,8 +230,45 @@ python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpol
 python -m src.mdp.evaluate_policy --env cartpole --policy results/models/cartpole_policy_iteration_policy.npz --episodes 100 --seed 123
 ```
 
-Dùng cùng `--episodes` và `--seed` cho cả hai policy (và cho Random Agent) khi so sánh,
-để kết quả công bằng. Chi tiết số liệu và phân tích: `reports/bao-cao-dp-cartpole.md`.
+Đánh giá Random Agent trên môi trường gốc với cùng số episode và seed:
+
+```powershell
+python -m src.mdp.evaluate_policy --env cartpole --agent random --episodes 100 --seed 123
+```
+
+Dùng cùng `--episodes` và `--seed` cho cả hai policy và Random Agent để so sánh công bằng. Mỗi lần chạy lưu
+`results/data/<env>_eval_<value_iteration|policy_iteration|random>.json` (mean/std/median/min/max return,
+độ dài episode, tỉ lệ thành công, return từng episode, seed). Lặp lại cho `--env mountaincar` nếu cần.
+
+### Bước 6 — Tổng hợp bảng so sánh và báo cáo
+
+```powershell
+python -m src.mdp.compare_results
+python -m src.utils.generate_report
+```
+
+Tạo `results/data/comparison_dp_vs_random.csv|json`, `results/data/experiment_summary.json`
+(toàn bộ tham số + kết quả để tái lập), `results/plots/dp_vs_random_comparison.png` và báo cáo
+`reports/bao-cao-tong-hop.md`. Mọi số liệu trong báo cáo được đọc trực tiếp từ `results/`.
+
+### Chạy toàn bộ pipeline bằng một lệnh
+
+```powershell
+python -m src.run_experiments --cartpole-episodes 500 --mountaincar-episodes 100 --seed 42 --eval-episodes 100 --eval-seed 123
+```
+
+Dùng `--skip-collect` để giữ transitions hiện có, `--skip-eval` để chạy không cần Gymnasium
+(chỉ ước lượng MDP, DP và thống kê).
+
+### Kiểm thử
+
+```powershell
+python -m unittest discover -s tests -t .
+```
+
+Dùng `unittest` có sẵn trong Python (không cần cài thêm). Các test kiểm tra rời rạc hóa, ước lượng MDP và
+thống kê coverage, Value/Policy Iteration trên MDP nhỏ có đáp án biết trước, đánh giá policy (bằng môi trường giả)
+và bộ sinh báo cáo. Test dùng Gymnasium thật sẽ tự bỏ qua nếu chưa cài.
 
 ## 5. Kết quả cần nộp
 
@@ -218,10 +276,11 @@ Dùng cùng `--episodes` và `--seed` cho cả hai policy (và cho Random Agent)
 - Random Agent tối thiểu 100 episodes cho mỗi môi trường.
 - Learning curve và thống kê return/episode length.
 - Phương pháp rời rạc hóa state, số bins.
-- MDP ước lượng (`P_hat`, `R_hat`) và thống kê độ bao phủ state-action.
+- MDP ước lượng (`P_hat`, `R_hat`) và thống kê độ bao phủ state-action (`results/data/<env>_mdp_stats.json`).
 - Kết quả Value Iteration, Policy Iteration và convergence curve.
 - Bảng so sánh DP với Random Agent trên môi trường gốc.
-- Báo cáo tiếng Việt trong `reports/`.
+- Báo cáo tiếng Việt trong `reports/` (báo cáo chính: `reports/bao-cao-tong-hop.md`).
+- Tham số và kết quả thí nghiệm để tái lập: `results/data/experiment_summary.json`.
 
 ## 6. Giới hạn của code mẫu cần hiểu khi báo cáo
 
@@ -231,6 +290,12 @@ Dùng cùng `--episodes` và `--seed` cho cả hai policy (và cho Random Agent)
 - Random Agent có thể không khám phá đủ state-action; vì vậy MDP ước lượng có thể sai lệch.
 - CartPole có 4 chiều state; tăng bins làm số state tăng theo tích các chiều.
 - Kết quả DP cần được đánh giá lại trên environment gốc, không chỉ dựa vào value trong MDP ước lượng.
+- MountainCar: nếu Random Agent không episode nào tới đích thì mọi `R_hat` quan sát được đều bằng −1, thấp hơn reward 0
+  được gán cho cặp chưa quan sát, nên DP bị hút về vùng chưa biết (lạc quan giả tạo). Đây là hạn chế của dữ liệu,
+  không phải lỗi thuật toán.
+- Khi hai action có Q chênh nhau dưới `1e-9` (nhiễu dấu phẩy động), Value/Policy Iteration coi là hòa và chọn
+  action cố định (VI: chỉ số nhỏ nhất; PI: giữ action hiện tại). Nhờ vậy Policy Iteration dừng sau vài vòng thay vì lật action
+  liên tục giữa các cặp hòa.
 
 ## 7. Quy ước nhóm
 

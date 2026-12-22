@@ -1,5 +1,6 @@
 {
   "environment": "MountainCar-v0",
+  "agent": "Random Agent",
   "episodes": 100,
   "num_episodes": 100,
   "seed": 42,
@@ -216,5 +217,6 @@
     200,
     200
   ],
-  "transitions_file": "results\\data\\mountaincar_transitions.jsonl"
+  "transitions_file": "results\\data\\mountaincar_transitions.jsonl",
+  "learning_curve_file": "results\\plots\\mountaincar_random_learning_curve.png"
 }

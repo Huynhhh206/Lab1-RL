@@ -1,0 +1,29 @@
+{
+  "algorithm": "Value Iteration",
+  "environment": "cartpole",
+  "model_file": "results/models/cartpole_mdp.json",
+  "policy_file": "results/models/cartpole_value_iteration_policy.npz",
+  "n_states": 5184,
+  "n_actions": 2,
+  "bins": [
+    6,
+    6,
+    12,
+    12
+  ],
+  "gamma": 0.99,
+  "theta": 1e-06,
+  "max_iterations": 10000,
+  "tie_tolerance": 1e-09,
+  "iterations": 1376,
+  "final_delta": 9.96305629996641e-07,
+  "converged": true,
+  "runtime_seconds": 11.243,
+  "policy_action_counts": {
+    "0": 5147,
+    "1": 37
+  },
+  "value_min": 0.0,
+  "value_max": 99.99990136574573,
+  "value_mean": 1.816458451252459
+}

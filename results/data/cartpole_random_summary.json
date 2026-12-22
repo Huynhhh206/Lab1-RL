@@ -1,5 +1,6 @@
 {
   "environment": "CartPole-v1",
+  "agent": "Random Agent",
   "episodes": 100,
   "num_episodes": 100,
   "seed": 42,
@@ -216,5 +217,6 @@
     12,
     13
   ],
-  "transitions_file": "results\\data\\cartpole_transitions.jsonl"
+  "transitions_file": "results\\data\\cartpole_transitions.jsonl",
+  "learning_curve_file": "results\\plots\\cartpole_random_learning_curve.png"
 }

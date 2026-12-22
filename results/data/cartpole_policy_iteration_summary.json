@@ -1,0 +1,38 @@
+{
+  "algorithm": "Policy Iteration",
+  "environment": "cartpole",
+  "model_file": "results/models/cartpole_mdp.json",
+  "policy_file": "results/models/cartpole_policy_iteration_policy.npz",
+  "n_states": 5184,
+  "n_actions": 2,
+  "bins": [
+    6,
+    6,
+    12,
+    12
+  ],
+  "gamma": 0.99,
+  "theta": 1e-06,
+  "max_iterations": 1000,
+  "tie_tolerance": 1e-09,
+  "iterations": 6,
+  "final_delta": 6.409380119976049e-07,
+  "converged": true,
+  "evaluation_sweeps_total": 3952,
+  "policy_changes_per_iteration": [
+    79,
+    41,
+    14,
+    10,
+    6,
+    0
+  ],
+  "runtime_seconds": 14.095,
+  "policy_action_counts": {
+    "0": 5128,
+    "1": 56
+  },
+  "value_min": 0.0,
+  "value_max": 99.9999999999992,
+  "value_mean": 1.816460193851883
+}

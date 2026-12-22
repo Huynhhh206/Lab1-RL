@@ -1,0 +1,134 @@
+{
+  "cartpole": {
+    "environment": "cartpole",
+    "data_collection": {
+      "agent": "Random Agent",
+      "seed": 42,
+      "episodes": 100,
+      "transitions": 2549,
+      "mean_return": 25.49,
+      "terminated_episodes": 100,
+      "truncated_episodes": 0
+    },
+    "discretization": {
+      "low": [
+        -4.8,
+        -3.0,
+        -0.418,
+        -3.0
+      ],
+      "high": [
+        4.8,
+        3.0,
+        0.418,
+        3.0
+      ],
+      "bins": [
+        6,
+        6,
+        12,
+        12
+      ],
+      "method": "Chia deu (linspace) tung chieu, clip ngoai khoang"
+    },
+    "mdp": {
+      "gamma": 0.99,
+      "total_samples": 2549,
+      "state_action_coverage_percent": 2.093,
+      "observed_state_action_pairs": 217,
+      "total_state_action_pairs": 10368
+    },
+    "value_iteration": {
+      "gamma": 0.99,
+      "theta": 1e-06,
+      "iterations": 1376,
+      "final_delta": 9.96305629996641e-07,
+      "converged": true,
+      "runtime_seconds": 11.243
+    },
+    "policy_iteration": {
+      "gamma": 0.99,
+      "theta": 1e-06,
+      "iterations": 6,
+      "final_delta": 6.409380119976049e-07,
+      "converged": true,
+      "evaluation_sweeps_total": 3952,
+      "runtime_seconds": 14.095
+    },
+    "policy_agreement_vi_vs_pi": {
+      "n_states": 5184,
+      "states_with_different_action": 19,
+      "agreement_percent": 99.6335,
+      "max_q_gap_at_differing_states": 1.4946109700986199e-06,
+      "max_abs_value_difference": 9.863425374589951e-05
+    },
+    "evaluation": {
+      "random": null,
+      "value_iteration": null,
+      "policy_iteration": null
+    }
+  },
+  "mountaincar": {
+    "environment": "mountaincar",
+    "data_collection": {
+      "agent": "Random Agent",
+      "seed": 42,
+      "episodes": 100,
+      "transitions": 20000,
+      "mean_return": -200.0,
+      "terminated_episodes": 0,
+      "truncated_episodes": 100
+    },
+    "discretization": {
+      "low": [
+        -1.2,
+        -0.07
+      ],
+      "high": [
+        0.6,
+        0.07
+      ],
+      "bins": [
+        20,
+        20
+      ],
+      "method": "Chia deu (linspace) tung chieu, clip ngoai khoang"
+    },
+    "mdp": {
+      "gamma": 0.99,
+      "total_samples": 20000,
+      "state_action_coverage_percent": 11.1667,
+      "observed_state_action_pairs": 134,
+      "total_state_action_pairs": 1200
+    },
+    "value_iteration": {
+      "gamma": 0.99,
+      "theta": 1e-06,
+      "iterations": 416,
+      "final_delta": 9.785799264250272e-07,
+      "converged": true,
+      "runtime_seconds": 0.299
+    },
+    "policy_iteration": {
+      "gamma": 0.99,
+      "theta": 1e-06,
+      "iterations": 4,
+      "final_delta": 9.68458572003783e-07,
+      "converged": true,
+      "evaluation_sweeps_total": 3813,
+      "runtime_seconds": 1.427
+    },
+    "policy_agreement_vi_vs_pi": {
+      "n_states": 400,
+      "states_with_different_action": 0,
+      "agreement_percent": 100.0,
+      "max_q_gap_at_differing_states": 0.0,
+      "max_abs_value_difference": 5.236889519011356e-05
+    },
+    "evaluation": {
+      "random": null,
+      "value_iteration": null,
+      "policy_iteration": null
+    }
+  }
+}

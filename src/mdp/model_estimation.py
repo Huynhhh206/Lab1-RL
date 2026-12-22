@@ -1,7 +1,18 @@
+"""Uoc luong MDP (P_hat, R_hat) tu transitions cua Random Agent.
 
-import os
-import json
+Vi du:
+    python -m src.mdp.model_estimation --env cartpole
+    python -m src.mdp.model_estimation --env mountaincar --bins 10 10
+
+Dau ra:
+    results/models/<env>_mdp.json           mo hinh MDP (P_hat, R_hat) cho DP
+    results/data/<env>_mdp_stats.json       thong ke do bao phu state-action + tham so tai lap
+    results/data/<env>_state_action_counts.csv  so mau cua MOI cap (state, action)
+"""
 import argparse
+import csv
+import json
+import os
 from collections import defaultdict
 
 import numpy as np
@@ -28,6 +39,17 @@ ENV_CONFIGS = {
         "n_actions": 3
     }
 }
+
+DEFAULT_GAMMA = 0.99
+
+UNOBSERVED_ASSUMPTION = (
+    "Cap (state, action) chua quan sat duoc gan self-loop, reward 0 "
+    "(gia dinh ky thuat, khong phai du lieu that)."
+)
+TRUNCATED_ASSUMPTION = (
+    "truncated duoc xem nhu terminal (done=True) khi uoc luong MDP "
+    "(xap xi episodic)."
+)
 
 
 # ==========================================
@@ -80,27 +102,112 @@ def load_transitions(file_path):
     return transitions
 
 
+def _read_random_summary(env_name, data_dir):
+    """Doc seed/so episode cua Random Agent (neu co) de ghi vao thong ke."""
+    path = os.path.join(data_dir, f"{env_name}_random_summary.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as file:
+        summary = json.load(file)
+    return {
+        "data_seed": summary.get("seed"),
+        "data_episodes": summary.get("episodes"),
+        "random_agent_mean_return": summary.get("mean_return"),
+    }
+
+
 # ==========================================
-# 3. UOC LUONG MO HINH MDP
+# 3. THONG KE DO BAO PHU STATE-ACTION
 # ==========================================
 
-def estimate_mdp(env_name):
+def compute_coverage(sa_counts):
+    """Tinh thong ke do bao phu tu ma tran dem so mau.
+
+    sa_counts: ndarray (n_states, n_actions), sa_counts[s, a] = so mau cua (s, a).
+    """
+    sa_counts = np.asarray(sa_counts, dtype=int)
+    n_states, n_actions = sa_counts.shape
+    observed_mask = sa_counts > 0
+
+    total_pairs = n_states * n_actions
+    observed_pairs = int(observed_mask.sum())
+
+    state_visited = observed_mask.any(axis=1)
+    observed_states = np.flatnonzero(state_visited)
+    unobserved_states = np.flatnonzero(~state_visited)
+    partially = np.flatnonzero(
+        state_visited & ~observed_mask.all(axis=1)
+    )
+
+    observed_counts = sa_counts[observed_mask]
+
+    return {
+        "n_states": int(n_states),
+        "n_actions": int(n_actions),
+        "total_state_action_pairs": int(total_pairs),
+        "observed_state_action_pairs": observed_pairs,
+        "unobserved_state_action_pairs": int(total_pairs - observed_pairs),
+        "state_action_coverage_percent": round(100.0 * observed_pairs / total_pairs, 4),
+        "observed_states": int(len(observed_states)),
+        "unobserved_states": int(len(unobserved_states)),
+        "state_coverage_percent": round(100.0 * len(observed_states) / n_states, 4),
+        "states_with_partial_action_coverage": int(len(partially)),
+        "per_action": {
+            str(a): {
+                "observed_states": int(observed_mask[:, a].sum()),
+                "unobserved_states": int(n_states - observed_mask[:, a].sum()),
+                "coverage_percent": round(100.0 * observed_mask[:, a].sum() / n_states, 4),
+                "samples": int(sa_counts[:, a].sum()),
+            }
+            for a in range(n_actions)
+        },
+        "samples_per_observed_pair": {
+            "min": int(observed_counts.min()) if observed_pairs else 0,
+            "median": float(np.median(observed_counts)) if observed_pairs else 0.0,
+            "mean": float(observed_counts.mean()) if observed_pairs else 0.0,
+            "max": int(observed_counts.max()) if observed_pairs else 0,
+            "pairs_with_1_sample": int((sa_counts == 1).sum()),
+        },
+        "observed_state_ids": observed_states.tolist(),
+        "unobserved_state_ids": unobserved_states.tolist(),
+    }
+
+
+def save_counts_csv(sa_counts, path):
+    """Luu so mau cua MOI cap (state, action) - ca cap quan sat va chua quan sat."""
+    with open(path, "w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["state", "action", "count", "observed"])
+        for state in range(sa_counts.shape[0]):
+            for action in range(sa_counts.shape[1]):
+                count = int(sa_counts[state, action])
+                writer.writerow([state, action, count, int(count > 0)])
+
+
+# ==========================================
+# 4. UOC LUONG MO HINH MDP
+# ==========================================
+
+def estimate_mdp(env_name, bins=None, gamma=DEFAULT_GAMMA,
+                 data_dir="results/data", model_dir="results/models",
+                 verbose=True):
+    """Uoc luong MDP va luu model + thong ke. Tra ve (model, stats)."""
 
     config = ENV_CONFIGS[env_name]
+    bins = list(config["bins"] if bins is None else bins)
 
-    data_path = f"results/data/{env_name}_transitions.jsonl"
-
-    output_path = f"results/models/{env_name}_mdp.json"
+    data_path = os.path.join(data_dir, f"{env_name}_transitions.jsonl")
+    output_path = os.path.join(model_dir, f"{env_name}_mdp.json")
 
     # Tao bo roi rac hoa state
 
     discretizer = StateDiscretizer(
         low=config["low"],
         high=config["high"],
-        bins=config["bins"]
+        bins=bins
     )
 
-    n_states = int(np.prod(config["bins"]))
+    n_states = int(np.prod(bins))
     n_actions = config["n_actions"]
 
     # Doc transitions
@@ -115,6 +222,9 @@ def estimate_mdp(env_name):
 
     reward_sums = defaultdict(float)
     reward_counts = defaultdict(int)
+
+    n_terminated = 0
+    n_truncated = 0
 
     # ======================================
     # Xu ly tung transition
@@ -135,6 +245,9 @@ def estimate_mdp(env_name):
         done = bool(
             item["terminated"] or item["truncated"]
         )
+
+        n_terminated += int(bool(item["terminated"]))
+        n_truncated += int(bool(item["truncated"]))
 
         if not 0 <= action < n_actions:
             raise ValueError(f"Action khong hop le: {action}")
@@ -217,14 +330,15 @@ def estimate_mdp(env_name):
     # LUU MODEL
     # ======================================
 
-    os.makedirs("results/models", exist_ok=True)
+    os.makedirs(model_dir, exist_ok=True)
+    os.makedirs(data_dir, exist_ok=True)
 
     model = {
         "environment": env_name,
-        "bins": config["bins"],
+        "bins": bins,
         "n_states": n_states,
         "n_actions": n_actions,
-        "gamma": 0.99,
+        "gamma": gamma,
         "total_samples": len(transitions),
         "observed_state_action_pairs": len(reward_counts),
         "transitions": model_transitions
@@ -240,31 +354,83 @@ def estimate_mdp(env_name):
         )
 
     # ======================================
+    # LUU THONG KE DO BAO PHU + THAM SO TAI LAP
+    # ======================================
+
+    sa_counts = np.zeros((n_states, n_actions), dtype=int)
+
+    for (state, action), count in reward_counts.items():
+        sa_counts[state, action] = count
+
+    stats = {
+        "environment": env_name,
+        "transitions_file": data_path,
+        "model_file": output_path,
+        "total_samples": len(transitions),
+        "terminated_samples": n_terminated,
+        "truncated_samples": n_truncated,
+        "discretization": {
+            "low": config["low"],
+            "high": config["high"],
+            "bins": bins,
+            "method": "Chia deu (linspace) tung chieu, clip ngoai khoang",
+        },
+        "gamma": gamma,
+        "assumptions": [UNOBSERVED_ASSUMPTION, TRUNCATED_ASSUMPTION],
+        "coverage": compute_coverage(sa_counts),
+    }
+    stats.update(_read_random_summary(env_name, data_dir))
+
+    stats_path = os.path.join(data_dir, f"{env_name}_mdp_stats.json")
+    with open(stats_path, "w", encoding="utf-8") as file:
+        json.dump(stats, file, indent=2, ensure_ascii=False)
+
+    csv_path = os.path.join(data_dir, f"{env_name}_state_action_counts.csv")
+    save_counts_csv(sa_counts, csv_path)
+
+    # ======================================
     # HIEN THI KET QUA
     # ======================================
 
-    print("\nMODEL ESTIMATION COMPLETED!")
+    if verbose:
 
-    print("Environment:", env_name)
-    print("Total samples:", len(transitions))
-    print("Number of states:", n_states)
-    print("Number of actions:", n_actions)
+        coverage = stats["coverage"]
 
-    print(
-        "Observed state-action pairs:",
-        len(reward_counts)
-    )
+        print("\nMODEL ESTIMATION COMPLETED!")
 
-    print(
-        "Total model transitions:",
-        len(model_transitions)
-    )
+        print("Environment:", env_name)
+        print("Total samples:", len(transitions))
+        print("Bins:", bins)
+        print("Number of states:", n_states)
+        print("Number of actions:", n_actions)
 
-    print("Model saved:", output_path)
+        print(
+            "Observed state-action pairs:",
+            f"{coverage['observed_state_action_pairs']}"
+            f"/{coverage['total_state_action_pairs']}"
+            f" ({coverage['state_action_coverage_percent']:.2f}%)"
+        )
+
+        print(
+            "Observed states:",
+            f"{coverage['observed_states']}/{n_states}"
+            f" ({coverage['state_coverage_percent']:.2f}%)"
+        )
+
+        print(
+            "Total model transitions:",
+            len(model_transitions)
+        )
+
+        print("Model saved:", output_path)
+        print("Stats saved:", stats_path)
+        print("Counts saved:", csv_path)
+
+    return model, stats
 
 
 # ==========================================
-# 4. MAIN
+# 5. MAIN
 # ==========================================
 
 if __name__ == "__main__":
@@ -277,6 +443,16 @@ if __name__ == "__main__":
         required=True
     )
 
+    parser.add_argument(
+        "--bins",
+        type=int,
+        nargs="+",
+        default=None,
+        help="So bins moi chieu (mac dinh theo ENV_CONFIGS)"
+    )
+
+    parser.add_argument("--gamma", type=float, default=DEFAULT_GAMMA)
+
     args = parser.parse_args()
 
-    estimate_mdp(args.env)
+    estimate_mdp(args.env, bins=args.bins, gamma=args.gamma)

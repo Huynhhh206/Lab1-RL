@@ -1,3 +1,8 @@
+> **Lưu ý:** các con số trong file này (11.306 samples, 329 cặp quan sát, Policy Iteration 8 vòng, return 185,14 so với 21,75)
+> lấy từ lần chạy trước với **500 episodes** và `argmax` thuần khi chọn action. Số liệu mới nhất, khớp với dữ liệu hiện có
+> trong `results/` (và với mã đã xử lý trường hợp hòa Q), nằm trong [`bao-cao-tong-hop.md`](bao-cao-tong-hop.md),
+> được sinh tự động bằng `python -m src.utils.generate_report`. Phần phân tích định tính bên dưới vẫn có giá trị tham khảo.
+
 # Dynamic Programming trên CartPole (Mục 4.4, 4.5, 5)
 
 Người thực hiện: Huynh
